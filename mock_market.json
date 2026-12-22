@@ -1,0 +1,216 @@
+{
+  "sales": [
+    {
+      "id": "s0",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "status": "verified",
+      "age_hours": 2,
+      "unit_price": 430000
+    },
+    {
+      "id": "s1",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "status": "verified",
+      "age_hours": 3,
+      "unit_price": 455000
+    },
+    {
+      "id": "s2",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "status": "verified",
+      "age_hours": 4,
+      "unit_price": 460000
+    },
+    {
+      "id": "s3",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "status": "verified",
+      "age_hours": 5,
+      "unit_price": 480000
+    },
+    {
+      "id": "s4",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "status": "verified",
+      "age_hours": 6,
+      "unit_price": 500000
+    },
+    {
+      "id": "s5",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "status": "verified",
+      "age_hours": 7,
+      "unit_price": 525000
+    },
+    {
+      "id": "s6",
+      "server": "Windia",
+      "variant": "Ruby sample C",
+      "status": "verified",
+      "age_hours": 2,
+      "unit_price": 360000
+    },
+    {
+      "id": "s7",
+      "server": "Windia",
+      "variant": "Ruby sample C",
+      "status": "verified",
+      "age_hours": 3,
+      "unit_price": 365000
+    },
+    {
+      "id": "s8",
+      "server": "Windia",
+      "variant": "Ruby sample C",
+      "status": "verified",
+      "age_hours": 4,
+      "unit_price": 375000
+    },
+    {
+      "id": "s9",
+      "server": "Windia",
+      "variant": "Ruby sample C",
+      "status": "verified",
+      "age_hours": 5,
+      "unit_price": 390000
+    },
+    {
+      "id": "s10",
+      "server": "Windia",
+      "variant": "Ruby sample C",
+      "status": "verified",
+      "age_hours": 6,
+      "unit_price": 410000
+    },
+    {
+      "id": "unverified-0",
+      "server": "Windia",
+      "variant": "Azure sample B",
+      "status": "inferred",
+      "age_hours": 1,
+      "unit_price": 600000
+    },
+    {
+      "id": "unverified-1",
+      "server": "Windia",
+      "variant": "Azure sample B",
+      "status": "inferred",
+      "age_hours": 2,
+      "unit_price": 600000
+    },
+    {
+      "id": "unverified-2",
+      "server": "Windia",
+      "variant": "Azure sample B",
+      "status": "inferred",
+      "age_hours": 3,
+      "unit_price": 600000
+    },
+    {
+      "id": "unverified-3",
+      "server": "Windia",
+      "variant": "Azure sample B",
+      "status": "inferred",
+      "age_hours": 4,
+      "unit_price": 600000
+    },
+    {
+      "id": "unverified-4",
+      "server": "Windia",
+      "variant": "Azure sample B",
+      "status": "inferred",
+      "age_hours": 5,
+      "unit_price": 600000
+    },
+    {
+      "id": "unverified-5",
+      "server": "Windia",
+      "variant": "Azure sample B",
+      "status": "inferred",
+      "age_hours": 6,
+      "unit_price": 600000
+    },
+    {
+      "id": "unverified-6",
+      "server": "Windia",
+      "variant": "Azure sample B",
+      "status": "inferred",
+      "age_hours": 7,
+      "unit_price": 600000
+    }
+  ],
+  "listings": [
+    {
+      "id": "fresh",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "unit_price": 300000,
+      "qty": 2,
+      "age_minutes": 3,
+      "location": "Mock channel 2, room 1"
+    },
+    {
+      "id": "stale",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "unit_price": 210000,
+      "qty": 1,
+      "age_minutes": 41,
+      "location": "Mock channel 2, room 1"
+    },
+    {
+      "id": "thin",
+      "server": "Windia",
+      "variant": "Azure sample B",
+      "unit_price": 230000,
+      "qty": 1,
+      "age_minutes": 4,
+      "location": "Mock channel 2, room 1"
+    },
+    {
+      "id": "supply",
+      "server": "Windia",
+      "variant": "Ruby sample C",
+      "unit_price": 220000,
+      "qty": 2,
+      "age_minutes": 8,
+      "location": "Mock channel 2, room 1"
+    },
+    {
+      "id": "expensive",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "unit_price": 460000,
+      "qty": 1,
+      "age_minutes": 2,
+      "location": "Mock channel 2, room 1"
+    },
+    {
+      "id": "duplicate exposure",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "unit_price": 330000,
+      "qty": 2,
+      "age_minutes": 5,
+      "location": "Mock channel 2, room 1"
+    },
+    {
+      "id": "oversized",
+      "server": "Windia",
+      "variant": "Amber sample A",
+      "unit_price": 250000,
+      "qty": 5,
+      "age_minutes": 3,
+      "location": "Mock channel 2, room 1"
+    }
+  ],
+  "supply_risks": [
+    "Ruby sample C"
+  ]
+}
