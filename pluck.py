@@ -2,8 +2,22 @@
 import argparse
 import json
 from decimal import Decimal
-from math import ceil
+from fractions import Fraction
+from math import ceil, floor
 from pathlib import Path
+
+
+def price_limits(reference, qty, budget, fee_percent, min_profit, min_return,
+                 max_share=Decimal("0.2")):
+    """Compute an independent per-unit bid ceiling, with whole-meso rounding."""
+    if reference <= 0 or qty <= 0 or budget <= 0 or not 0 <= fee_percent < 100:
+        raise ValueError("invalid price, quantity, budget or fee")
+    resale = reference * 9 // 10
+    net = floor(resale * (1 - Fraction(fee_percent) / 100))
+    ceiling = min(net - ceil(Fraction(min_profit, qty)),
+                  floor(net / (1 + Fraction(min_return))),
+                  floor(budget * Fraction(max_share) / qty))
+    return resale, net, max(0, ceiling)
 
 
 def evaluate(snapshot, budget, fee_percent=Decimal(3), min_sales=5,
@@ -60,9 +74,12 @@ def evaluate(snapshot, budget, fee_percent=Decimal(3), min_sales=5,
                 # Limit the exit by recent trades and the cheapest competing ask.
                 rival = min((ask for ask, key in asks.get(listing["variant"], [])
                              if key != listing["id"]), default=resale)
-                resale = min(resale, last12[ceil(len(last12) / 4) - 1], rival) * 9 // 10
-                row["recent_sales"] = len(last12)
-            net_each = int(resale * (1 - fee_percent / 100))
+                reference = min(resale, last12[ceil(len(last12) / 4) - 1], rival)
+                resale, net_each, ceiling = price_limits(
+                    reference, qty, budget, fee_percent, min_profit, min_return, max_share)
+                row.update(recent_sales=len(last12), max_bid=ceiling)
+            else:
+                net_each = int(resale * (1 - fee_percent / 100))
             profit = (net_each - price) * qty
             row.update(resale=resale, net_profit=profit)
             if min_profit and profit < min_profit:

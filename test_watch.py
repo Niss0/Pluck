@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from watch import demo_market, load_market, profit_floor, scan
+from watch import assess, demo_market, load_market, price_limits, profit_floor, scan
 
 
 class WatchTests(unittest.TestCase):
@@ -70,3 +70,36 @@ class WatchTests(unittest.TestCase):
             for seconds in (-1, 121):
                 with self.assertRaises(ValueError):
                     load_market(path, now + timedelta(seconds=seconds))
+
+    def test_missing_stale_and_unpriceable(self):
+        self.offer["age_minutes"] = 6
+        self.assertIn("NO DATA", assess(self.market, {}, self.budget)[1])
+        self.offer["age_minutes"] = 1
+        self.market["sales"] = []
+        self.assertIn("verified sales", assess(self.market, {}, self.budget)[1])
+        self.market["listings"] = []
+        self.assertIn("NO DATA", assess(self.market, {}, self.budget)[1])
+
+    def test_priced_and_repeat_counts(self):
+        seen = {}
+        self.assertIn("1 qualified | 1 new", assess(self.market, seen, self.budget)[1])
+        self.assertIn("1 qualified | 0 new", assess(self.market, seen, self.budget)[1])
+        self.offer["unit_price"] = 350_000
+        self.assertIn("1 priced | 0 qualified", assess(self.market, seen, self.budget)[1])
+
+    def test_bid_at_boundary(self):
+        row = scan(self.market, {}, self.budget)[0]
+        self.assertEqual(row["max_bid"], 272_215)
+        self.offer["unit_price"] = row["max_bid"]
+        self.assertTrue(scan(self.market, {}, self.budget))
+        self.offer["unit_price"] += 1
+        self.assertFalse(scan(self.market, {}, self.budget))
+
+    def test_bid_bounds(self):
+        def bid(reference, qty=1, profit=250_000, roi=Decimal("0.25")):
+            return price_limits(reference, qty, self.budget, Decimal(3), profit, roi)[2]
+        self.assertEqual(bid(150_000), 0)
+        self.assertEqual(bid(2_000_000, qty=2), 500_000)
+        self.assertEqual(bid(1_000_000, profit=1, roi=Decimal(1)), 436_500)
+        self.assertEqual(bid(500_000, qty=3, profit=300_001), 333_333)
+        self.assertEqual(bid(500_000, qty=3, profit=330_001), 326_499)

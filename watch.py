@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 import time
 
-from pluck import evaluate
+from pluck import evaluate, price_limits
 
 
 def load_market(path, now):
@@ -58,7 +58,7 @@ def profit_floor(budget, percent=Decimal(5)):
     return ceil(budget * percent / 100)
 
 
-def scan(data, seen, budget, fee=Decimal(3), percent=Decimal(5), roi=Decimal(25)):
+def assess(data, seen, budget, fee=Decimal(3), percent=Decimal(5), roi=Decimal(25)):
     rows = evaluate(data, budget, fee, min_sales=8, max_age=5, min_profit=profit_floor(budget, percent),
                     min_return=roi / 100, strict=True)
     alerts = []
@@ -70,7 +70,21 @@ def scan(data, seen, budget, fee=Decimal(3), percent=Decimal(5), roi=Decimal(25)
             continue
         seen[key] = r["unit_price"]
         alerts.append(r)
-    return alerts
+    fresh = [r for r in rows if r["server"] == "Windia" and 0 <= r["age_minutes"] <= 5]
+    priced = sum("max_bid" in r for r in fresh)
+    if not fresh:
+        status = "NO DATA | no fresh Windia listings"
+    elif not priced:
+        status = f"NO PRICED DEALS | {len(fresh)} fresh | " + ", ".join(
+            sorted({r["status"] for r in fresh}))
+    else:
+        matches = sum(r["status"] == "DEMO ALERT" for r in fresh)
+        status = f"{len(fresh)} fresh | {priced} priced | {matches} qualified | {len(alerts)} new"
+    return alerts, status
+
+
+def scan(data, seen, budget, fee=Decimal(3), percent=Decimal(5), roi=Decimal(25)):
+    return assess(data, seen, budget, fee, percent, roi)[0]
 
 
 def notify(row, label, sound):
@@ -78,7 +92,7 @@ def notify(row, label, sound):
     message = (
         f'{label} | {row["variant"]} | {row["location"]} | {row["age_minutes"]:.1f}m old | '
         f'  Buy {row["qty"]} x {row["unit_price"]:,} = {row["spend"]:,} | '
-        f'stressed resale {row["resale"]:,} each | estimated net +{row["net_profit"]:,} '
+        f'max bid {row["max_bid"]:,} each | stressed resale {row["resale"]:,} each | estimated net +{row["net_profit"]:,} '
         f'({roi:.1f}%) | verified trades {row["recent_sales"]}/12h, {row["verified_sales"]}/48h')
     print("".join(c if c.isprintable() else " " for c in message), flush=True)
     if sound:
@@ -97,6 +111,9 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--demo", action="store_true")
     source.add_argument("--file", type=Path)
+    source.add_argument("--reference", type=int, help="manual resale scenario per unit")
+    parser.add_argument("--qty", type=int, default=1)
+    parser.add_argument("--ask", type=int, help="manual asking price per unit")
     funds = parser.add_mutually_exclusive_group()
     funds.add_argument("--budget", type=int)
     funds.add_argument("--budget-file", type=Path, help="read integer balance every scan")
@@ -119,6 +136,31 @@ def main():
     if (not args.fee_percent.is_finite() or not 0 <= args.fee_percent < 100
             or not args.min_roi.is_finite() or args.min_roi <= 0):
         parser.error("use a positive ROI and a fee in [0, 100)")
+    if args.reference is not None:
+        if args.reference <= 0 or args.qty <= 0 or (args.ask is not None and args.ask <= 0):
+            parser.error("provide positive prices and quantity")
+        try:
+            budget = (int(args.budget_file.read_text(encoding="utf-8-sig").strip())
+                      if args.budget_file else args.budget)
+            threshold = profit_floor(budget, args.profit_pct)
+            resale, net, bid = price_limits(args.reference, args.qty, budget, args.fee_percent,
+                                            threshold, args.min_roi / 100)
+        except (ValueError, OSError) as err:
+            parser.error(str(err))
+        print("MANUAL SCENARIO | no market or liquidity verification")
+        print(f"Minimum net profit {threshold:,} | stressed resale {resale:,} each | "
+              f"after fees {net:,} each")
+        if bid:
+            print(f"Max bid {bid:,} each | {bid * args.qty:,} total for {args.qty}")
+        else:
+            print("No positive price qualifies.")
+        if args.ask is not None:
+            profit = (net - args.ask) * args.qty
+            print(f"Estimated net {profit:+,} | " +
+                  ("within price limits" if args.ask <= bid else "outside price limits"))
+        return 0
+    if args.ask is not None or args.qty != 1:
+        parser.error("--ask and --qty require --reference")
     label = "SYNTHETIC DEMO" if args.demo else "LOCAL FILE"
     print(f"{label} | Windia | offline | Ctrl+C to stop", flush=True)
     seen = {}
@@ -128,12 +170,12 @@ def main():
                       if args.budget_file else args.budget)
             floor = profit_floor(budget, args.profit_pct)
             data = demo_market() if args.demo else load_market(args.file, datetime.now(timezone.utc))
-            alerts = scan(data, seen, budget, args.fee_percent, args.profit_pct, args.min_roi)
-            print(time.strftime("%H:%M:%S"), f"| minimum net {floor:,} | {len(alerts)} new alerts", flush=True)
+            alerts, status = assess(data, seen, budget, args.fee_percent, args.profit_pct, args.min_roi)
+            print(time.strftime("%H:%M:%S"), f"| minimum net {floor:,} | {status}", flush=True)
             for row in alerts:
                 notify(row, label, not args.quiet)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, ArithmeticError) as err:
-            print(f"Scan skipped: {err}", file=sys.stderr, flush=True)
+            print(f"Analysis skipped: {err}", file=sys.stderr, flush=True)
             if args.once:
                 return 1
         if args.once:
