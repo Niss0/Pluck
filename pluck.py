@@ -7,10 +7,18 @@ from pathlib import Path
 
 
 def evaluate(snapshot, budget, fee_percent=Decimal(3), min_sales=5,
-             max_age=15, max_share=Decimal("0.2"), min_return=Decimal("0.15")):
+             max_age=15, max_share=Decimal("0.2"), min_return=Decimal("0.15"),
+             *, min_profit=0, strict=False):
     if budget <= 0 or not 0 <= fee_percent < 100:
         raise ValueError("Use a positive budget and a fee from 0 to less than 100%.")
-    sale_prices, seen_sales = {}, set()
+    sale_prices, seen_sales, recent = {}, set(), {}
+    asks = {}
+    if strict:
+        for offer in snapshot["listings"]:
+            if (offer["server"] == "Windia" and offer["unit_price"] > 0
+                    and offer["qty"] > 0 and offer["age_minutes"] >= 0):
+                asks.setdefault(offer["variant"], []).append(
+                    (offer["unit_price"], offer["id"]))
     for sale in snapshot["sales"]:
         if (sale["server"] != "Windia" or sale["status"] != "verified"
                 or not 0 <= sale["age_hours"] <= 48
@@ -18,6 +26,8 @@ def evaluate(snapshot, budget, fee_percent=Decimal(3), min_sales=5,
             continue
         seen_sales.add(sale["id"])
         sale_prices.setdefault(sale["variant"], []).append(sale["unit_price"])
+        if sale["age_hours"] <= 12:
+            recent.setdefault(sale["variant"], []).append(sale["unit_price"])
 
     candidates, outcomes, seen_listings = [], [], set()
     for listing in snapshot["listings"]:
@@ -25,6 +35,7 @@ def evaluate(snapshot, budget, fee_percent=Decimal(3), min_sales=5,
             continue
         seen_listings.add(listing["id"])
         prices = sorted(sale_prices.get(listing["variant"], []))
+        last12 = sorted(recent.get(listing["variant"], []))
         price, qty = listing["unit_price"], listing["qty"]
         spend = price * qty
         row = {**listing, "verified_sales": len(prices), "spend": spend}
@@ -37,16 +48,26 @@ def evaluate(snapshot, budget, fee_percent=Decimal(3), min_sales=5,
             reason = "Upcoming supply change"
         elif len(prices) < min_sales:
             reason = "Not enough verified sales of this variant"
+        elif strict and len(last12) < max(3, qty * 2):
+            reason = "Too few recent trades for this quantity"
         elif price <= 0 or qty <= 0:
             reason = "Invalid price or quantity"
         elif spend > budget * max_share:
             reason = "Exceeds the exposure limit for one variant"
         else:
             resale = prices[ceil(len(prices) / 4) - 1]
+            if strict:
+                # Limit the exit by recent trades and the cheapest competing ask.
+                rival = min((ask for ask, key in asks.get(listing["variant"], [])
+                             if key != listing["id"]), default=resale)
+                resale = min(resale, last12[ceil(len(last12) / 4) - 1], rival) * 9 // 10
+                row["recent_sales"] = len(last12)
             net_each = int(resale * (1 - fee_percent / 100))
             profit = (net_each - price) * qty
             row.update(resale=resale, net_profit=profit)
-            if profit < spend * min_return:
+            if min_profit and profit < min_profit:
+                reason = "Estimated net profit is too small"
+            elif profit < spend * min_return:
                 reason = "Estimated net margin is below the alert threshold"
         if reason:
             outcomes.append({**row, "status": reason})
